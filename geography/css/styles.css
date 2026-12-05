@@ -426,3 +426,209 @@ body {
   .recap-row { grid-template-columns: 22px 1fr; }
   .recap-t, .recap-a { display: none; }
 }
+
+/* =====================================================================
+   GeoQuest — Street View guessing game (js/quest.js)
+   ===================================================================== */
+.modes { flex-wrap: wrap; }
+.gq [hidden] { display: none !important; }
+body.gq-playing { overflow: hidden; }
+
+/* ---- home ---- */
+.gq-home { display: flex; flex-direction: column; gap: 20px; }
+.gq-hero { background: var(--white); border: 1px solid var(--rule); border-radius: var(--radius); padding: 24px; }
+.gq-hero h2 { font: normal 2.4rem/1.05 var(--font-serif); color: var(--ink); margin: 6px 0 8px; letter-spacing: -0.01em; }
+.gq-lede { margin: 0 0 18px; max-width: 62ch; }
+.gq-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.gq-stats > div { background: var(--teal-muted); border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.gq-stats b { font: normal 1.9rem/1 var(--font-serif); color: var(--teal-dark); }
+.gq-stats small { color: var(--muted); font-size: 0.85rem; }
+
+.gq-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.gq-card {
+  text-align: left; font: inherit; color: var(--body); cursor: pointer;
+  display: flex; flex-direction: column; gap: 8px;
+  background: var(--white); border: 1px solid var(--rule); border-radius: 6px; padding: 22px;
+  transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+.gq-card:hover, .gq-card:focus-visible { border-color: var(--teal); transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.08); outline: none; }
+.gq-card-icon { font-size: 2.2rem; line-height: 1; }
+.gq-card-title { font: normal 1.6rem/1.15 var(--font-serif); color: var(--ink); }
+.gq-card-text { font-size: 0.95rem; }
+.gq-card-go { margin-top: auto; padding-top: 6px; font: 0.75rem/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.12em; color: var(--teal-dark); }
+.gq-card-timed { border-top: 4px solid #e8a33d; }
+.gq-card-explore { border-top: 4px solid var(--teal); }
+
+.gq-ladder, .gq-history, .gq-setup { background: var(--white); border: 1px solid var(--rule); border-radius: var(--radius); padding: 18px 20px; }
+.gq-strip { position: relative; display: flex; height: 34px; margin: 12px 0 14px; border-radius: 3px; overflow: visible; gap: 2px; }
+.gq-band { display: flex; align-items: center; justify-content: center; min-width: 0; overflow: hidden; font: 0.68rem/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: #fff; white-space: nowrap; }
+.gq-band span { overflow: hidden; text-overflow: clip; padding: 0 2px; }
+.gq-b-w { background: #7fc6c2; }
+.gq-b-l { background: #d98b4a; }
+.gq-b-c { background: #6c7bd1; }
+.gq-b-s1, .gq-b-s2 { background: #e2b43b; min-width: 26px; }
+.gq-b-s2 { background: #c9902a; min-width: 30px; }
+.gq-here { position: absolute; top: -8px; bottom: -8px; width: 0; }
+.gq-here i { position: absolute; left: -2px; top: 0; bottom: 0; width: 4px; background: var(--ink); border-radius: 2px; box-shadow: 0 0 0 2px #fff; }
+.gq-legend { margin: 0; padding-left: 18px; font-size: 0.92rem; }
+.gq-legend b { color: var(--ink); font-weight: normal; font-family: var(--font-mono); font-size: 0.85rem; }
+
+.gq-history ol { list-style: none; margin: 8px 0 0; padding: 0; }
+.gq-history li { display: grid; grid-template-columns: 52px 1fr auto 64px; gap: 10px; padding: 6px 0; border-top: 1px solid #eee; font-size: 0.92rem; }
+.gq-h-lv, .gq-h-km, .gq-h-pts { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); align-self: center; }
+.gq-h-pts { text-align: right; color: var(--teal-dark); }
+.gq-setup summary { cursor: pointer; font: 0.8rem/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; }
+.gq-setup p { font-size: 0.92rem; }
+.gq-keyrow { display: flex; gap: 8px; }
+.gq-key { flex: 1; font: 0.9rem var(--font-mono); padding: 6px 8px; border: 1px solid var(--rule); border-radius: 3px; }
+.gq-keynote { color: var(--muted); }
+
+/* ---- playing: the whole window ---- */
+.gq-play { position: fixed; inset: 0; z-index: 40; background: #111; color: #fff; overflow: hidden; }
+.gq-pano { position: absolute; inset: 0; overflow: hidden; }
+/* The embed puts an address card in its top-left corner — that would give the
+   game away. Push the frame up so the card sits off-screen. */
+.gq-pano iframe { position: absolute; left: 0; top: -96px; width: 100%; height: calc(100% + 96px); border: 0; }
+.gq-pano-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #aaa; font: 0.85rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.12em; }
+.gq-lock { position: absolute; inset: 0; z-index: 2; background: rgba(10, 14, 18, 0.55); backdrop-filter: blur(3px) grayscale(0.6); display: grid; place-items: center; }
+.gq-lock > div { background: rgba(0,0,0,0.75); border-radius: 8px; padding: 20px 26px; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.gq-lock b { font: normal 1.8rem/1.1 var(--font-serif); }
+
+.gq-hud {
+  position: absolute; left: 12px; top: 12px; z-index: 3;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  background: rgba(15, 20, 24, 0.86); border-radius: 8px; padding: 10px 14px; max-width: calc(100% - 24px);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+}
+.gq-hud .section-label { color: #9cc; }
+.gq-hud-level { display: flex; align-items: baseline; gap: 6px; }
+.gq-hud-level b { font: normal 1.8rem/1 var(--font-serif); }
+.gq-hud-band { font-size: 0.95rem; color: #dfe; }
+.gq-hud-band em { font-style: normal; color: #f2c14e; font-weight: bold; }
+.gq-clock { font: 1.5rem/1 var(--font-mono); background: #fff; color: var(--ink); padding: 6px 10px; border-radius: 5px; min-width: 76px; text-align: center; }
+.gq-clock-free { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; background: transparent; color: #9cc; border: 1px solid #466; min-width: 0; }
+.gq-clock.low { background: #e8434f; color: #fff; animation: gq-pulse 1s infinite; }
+@keyframes gq-pulse { 50% { transform: scale(1.06); } }
+.gq-hud-btns { display: flex; gap: 6px; }
+.gq-mini { font: 0.72rem/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; background: transparent; color: #cfe; border: 1px solid #4a6466; border-radius: 4px; padding: 7px 8px; cursor: pointer; }
+.gq-mini:hover { border-color: var(--teal); color: #fff; }
+
+.gq-btn { font: 1rem/1 var(--font-serif); background: var(--teal); color: #fff; border: 0; border-radius: 5px; padding: 12px 18px; cursor: pointer; box-shadow: 0 2px 0 var(--teal-dark); }
+.gq-btn:hover:not(:disabled) { background: var(--teal-dark); }
+.gq-btn:disabled { background: #7a8a8a; box-shadow: none; cursor: default; }
+.gq-btn-quiet { background: #fff; color: var(--body); border: 1px solid var(--rule); box-shadow: none; }
+.gq-btn-quiet:hover:not(:disabled) { background: #f4f4f4; }
+
+/* ---- the guessing map: small in the corner, or the whole screen ---- */
+.gq-guess {
+  position: absolute; right: 14px; bottom: 14px; z-index: 4;
+  width: 300px; height: 190px;
+  border-radius: 8px; overflow: hidden; background: var(--sea);
+  box-shadow: 0 6px 22px rgba(0,0,0,0.45); border: 3px solid #fff;
+  transition: width 0.2s, height 0.2s;
+}
+.gq-guess:not(.big):hover { width: 340px; height: 216px; }
+.gq-map { position: absolute; inset: 0; cursor: pointer; }
+.gq .gq-map svg.map { width: 100%; height: 100%; max-height: none; border-radius: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+.gq .marker, .gq .marker-dot { display: none; }
+.gq .country { transition: fill 0.4s; }
+.gq .country.found { fill: var(--found); stroke: var(--found-line); }
+.gq .country.missed { fill: var(--missed); stroke: var(--missed-line); }
+/* lakes and rivers: the sea's colour, drawn over the land; taps fall through to the map */
+.gq-water { pointer-events: none; }
+.gq-lake { fill: var(--sea); fill-rule: evenodd; stroke: #93cfdc; stroke-width: 0.7; vector-effect: non-scaling-stroke; }
+.gq-river { fill: none; stroke: #a3d7e2; stroke-width: 1; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.gq-river.t1 { stroke-width: 0.9; }
+.gq-river.t2 { stroke-width: 0.8; }
+.gq-river.t3 { stroke-width: 0.7; }
+/* each layer shows from its zoom tier in (data-z, set by js/quest.js) */
+.gq-water .t1, .gq-water .t2, .gq-water .t3 { transition: opacity 0.3s; }
+.gq-water[data-z="0"] :is(.t1, .t2, .t3),
+.gq-water[data-z="1"] :is(.t2, .t3),
+.gq-water[data-z="2"] .t3 { opacity: 0; }
+/* once the detailed set has arrived it takes over from the coarse one up close */
+.gq-water.has-detail:is([data-z="2"], [data-z="3"]) .base { display: none; }
+.gq-map-hint { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; padding: 6px; background: rgba(0,0,0,0.6); color: #fff; font: 0.72rem/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; cursor: pointer; }
+.gq-zoom, .gq-guess-bar { display: none; }
+.gq-guess.pinned:not(.big) .gq-guess-bar { display: flex; position: absolute; right: 6px; top: 6px; }
+.gq-guess.pinned:not(.big) .gq-back { display: none; }
+.gq-guess.pinned:not(.big) .gq-go { padding: 8px 12px; font-size: 0.9rem; }
+
+.gq-guess.big { inset: 0; width: auto; height: auto; border-radius: 0; border: 0; z-index: 6; animation: gq-grow 0.18s ease-out; }
+.gq-guess.big .gq-map { cursor: crosshair; }
+.gq-guess.big .gq-map svg.dragging { cursor: grabbing; }
+.gq-guess.big .gq-map-hint { display: none; }
+@keyframes gq-grow { from { opacity: 0.4; transform: scale(0.96); } }
+.gq-guess.big .gq-zoom { display: flex; flex-direction: column; gap: 6px; position: absolute; right: 14px; top: 14px; }
+.gq-zbtn { width: 44px; height: 44px; font: 1.4rem/1 var(--font-serif); background: #fff; color: var(--ink); border: 1px solid var(--rule); border-radius: 6px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+.gq-zbtn:hover { border-color: var(--teal); }
+.gq-guess.big .gq-guess-bar { display: flex; gap: 10px; position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); }
+.gq-guess.big .gq-go { min-width: 200px; font-size: 1.1rem; }
+.gq-guess.revealed .gq-guess-bar, .gq-guess.revealed .gq-zoom { display: none; }
+
+.gq-pin { fill: #e8434f; stroke: #fff; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.gq-pin-dot { fill: #fff; pointer-events: none; }
+.gq-actual { fill: #f2c14e; stroke: #222; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.gq-actual-ring { fill: none; stroke: #f2c14e; stroke-width: 3; vector-effect: non-scaling-stroke; animation: gq-ring 1.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes gq-ring { from { opacity: 1; transform: scale(0.5); } to { opacity: 0; transform: scale(1.6); } }
+.gq-line { stroke: #222; stroke-width: 2.5; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
+.gq-marks { pointer-events: none; }
+
+/* ---- results ---- */
+.gq-result { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(460px, calc(100% - 24px)); z-index: 7; color: var(--body); }
+.gq-res-card { background: #fff; border-radius: 10px; padding: 18px 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); animation: gq-up 0.35s ease-out; max-height: 62vh; max-height: 62dvh; overflow: auto; }
+@keyframes gq-up { from { opacity: 0; transform: translateY(20px); } }
+.gq-res-card h3 { font: normal 1.8rem/1.1 var(--font-serif); color: var(--ink); margin: 4px 0 8px; }
+.gq-res-place { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.gq-res-flag { width: 44px; height: auto; border: 1px solid #ddd; flex: none; }
+.gq-res-rows > div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid #eee; font-size: 0.95rem; }
+.gq-res-rows b { font-family: var(--font-mono); font-weight: normal; color: var(--ink); }
+.gq-res-rows .ok b, .gq-res-rows .ok span { color: var(--found-line); }
+.gq-res-rows .no span { color: var(--missed-line); }
+.gq-mult b, .gq-mult span { color: #b9861d !important; font-weight: bold; }
+.gq-res-total { font-size: 1.1rem !important; }
+.gq-res-total b { color: var(--teal-dark) !important; font-size: 1.3rem; }
+.gq-res-sum { margin: 8px 0 12px; color: var(--muted); }
+.gq-res-sum b { color: var(--ink); font-family: var(--font-mono); font-weight: normal; }
+.gq-res-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.gq-res-btns .gq-next { flex: 1; }
+.gq-res-link { margin: 10px 0 0; font-size: 0.85rem; }
+.gq-res-link a { color: var(--teal-dark); }
+
+/* ---- level intro splash ---- */
+.gq-intro { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(8, 14, 18, 0.72); transition: opacity 0.5s, visibility 0.5s; cursor: pointer; }
+.gq-intro.gone { opacity: 0; visibility: hidden; }
+.gq-intro > div { text-align: center; padding: 24px; animation: gq-up 0.4s ease-out; }
+.gq-intro .section-label { color: #9cc; }
+.gq-intro h3 { font: normal clamp(2rem, 6vw, 3.4rem)/1.05 var(--font-serif); margin: 8px 0 10px; }
+.gq-intro p { margin: 0; color: #dde; }
+.gq-intro-star { font-size: 3rem; color: #f2c14e; margin: 0 0 4px !important; }
+
+/* ---- special levels: gold trim ---- */
+.gq-special .gq-hud { box-shadow: 0 0 0 2px #f2c14e, 0 4px 16px rgba(0,0,0,0.35); }
+.gq-special .gq-guess:not(.big) { border-color: #f2c14e; }
+.gq-special-2 .gq-intro { background: radial-gradient(circle, rgba(80, 60, 10, 0.85), rgba(8, 10, 14, 0.9)); }
+.gq-special .gq-res-card { box-shadow: 0 0 0 3px #f2c14e, 0 10px 30px rgba(0,0,0,0.3); }
+
+.gq-confetti { position: absolute; inset: 0; z-index: 9; pointer-events: none; overflow: hidden; }
+.gq-confetti i { position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px; animation: gq-fall linear forwards; }
+@keyframes gq-fall { to { top: 105%; transform: rotate(720deg) translateX(40px); } }
+
+@media (max-width: 640px) {
+  .gq-cards { grid-template-columns: 1fr; }
+  .gq-stats b { font-size: 1.5rem; }
+  .gq-hero h2 { font-size: 2rem; }
+  .gq-band span { display: none; }
+  .gq-history li { grid-template-columns: 44px 1fr 64px; }
+  .gq-h-km { display: none; }
+  .gq-hud { padding: 8px 10px; gap: 6px 10px; }
+  .gq-hud-level b { font-size: 1.4rem; }
+  .gq-clock { font-size: 1.15rem; min-width: 62px; }
+  .gq-guess { width: 170px; height: 112px; right: 10px; bottom: 10px; }
+  .gq-guess:not(.big):hover { width: 170px; height: 112px; }
+  .gq-guess.big .gq-guess-bar { bottom: 12px; width: calc(100% - 24px); }
+  .gq-guess.big .gq-guess-bar .gq-btn { flex: 1; min-width: 0; padding: 12px 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gq-play *, .gq-home * { animation: none !important; transition: none !important; }
+}
