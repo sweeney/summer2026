@@ -98,3 +98,59 @@ function median(list) {
   const mid = s.length >> 1;
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
+
+// [lon, lat] -> world-view map point: the forward Equal Earth projection, the
+// exact counterpart of worldToLatLon above. GeoQuest uses it to drop the real
+// location onto the guessing map.
+export function latLonToWorld(data, [lon, lat]) {
+  const { k, tx, ty } = worldFrame(data);
+  const l = Math.asin(M * Math.sin(lat / DEG));
+  const l2 = l * l, l6 = l2 * l2 * l2;
+  const x = (lon / DEG) * Math.cos(l) / (M * (A1 + 3 * A2 * l2 + l6 * (7 * A3 + 9 * A4 * l2)));
+  const y = l * (A1 + A2 * l2 + l6 * (A3 + A4 * l2));
+  return [tx + k * x, ty - k * y];
+}
+
+// Which country (cca3) contains a world-view map point, or null for the sea.
+// Even-odd ray casting over each country's outline rings; the paths only use
+// M/L/Z, so parsing is trivial. Rings are built once, with a bounding box per
+// country so most countries are skipped without testing a single edge.
+let rings = null;
+function worldRings(data) {
+  if (rings) return rings;
+  rings = [];
+  for (const c of data.countries) {
+    if (!c.svgPath) continue;
+    const polys = [];
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const part of c.svgPath.split(/Z/i)) {
+      const nums = part.match(/-?\d*\.?\d+(?:e-?\d+)?/gi);
+      if (!nums || nums.length < 6) continue;
+      const pts = [];
+      for (let i = 0; i + 1 < nums.length; i += 2) {
+        const x = +nums[i], y = +nums[i + 1];
+        pts.push(x, y);
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+      polys.push(pts);
+    }
+    rings.push({ cca3: c.cca3, polys, box: [minX, minY, maxX, maxY] });
+  }
+  return rings;
+}
+
+export function countryAt(data, [px, py]) {
+  for (const { cca3, polys, box } of worldRings(data)) {
+    if (px < box[0] || px > box[2] || py < box[1] || py > box[3]) continue;
+    let inside = false;
+    for (const pts of polys) {
+      for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
+        const xi = pts[i], yi = pts[i + 1], xj = pts[j], yj = pts[j + 1];
+        if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+    }
+    if (inside) return cca3;
+  }
+  return null;
+}

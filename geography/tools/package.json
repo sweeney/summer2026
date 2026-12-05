@@ -6,7 +6,8 @@
   "scripts": {
     "build": "node build-data.mjs",
     "build:refresh": "node build-data.mjs --refresh",
-    "bump": "node bump-version.mjs"
+    "bump": "node bump-version.mjs",
+    "water": "node build-water.mjs"
   },
   "dependencies": {
     "d3-geo": "^3.1.1"
