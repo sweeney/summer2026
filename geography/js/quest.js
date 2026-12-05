@@ -16,11 +16,11 @@
 //   everything else: anywhere in the world, from famous city streets early on
 //   to remote roads later, with scoring getting stricter as you climb.
 
-import { createMap } from "./map.js?v=7";
-import { latLonToWorld, worldToLatLon, haversineKm, countryAt } from "./geo.js?v=7";
-import { byCode, flagUrl, DATA_BASE } from "./data.js?v=7";
-import { PLACES } from "./places.js?v=7";
-import * as store from "./store.js?v=7";
+import { createMap } from "./map.js?v=8";
+import { latLonToWorld, worldToLatLon, haversineKm, countryAt } from "./geo.js?v=8";
+import { byCode, flagUrl, DATA_BASE } from "./data.js?v=8";
+import { PLACES } from "./places.js?v=8";
+import * as store from "./store.js?v=8";
 
 const LOOK_SECONDS = 5 * 60;
 const MAX_POINTS = 5000;
