@@ -17,10 +17,10 @@
 // and whenever the answer is missed, or the country is a speck, the map zooms
 // in on the reveal so you actually see where it was.
 
-import { pool, TIERS } from "./data.js?v=8";
-import { createMap } from "./map.js?v=8";
-import { distanceKm } from "./geo.js?v=8";
-import * as store from "./store.js?v=8";
+import { pool, TIERS } from "./data.js?v=9";
+import { createMap } from "./map.js?v=9";
+import { distanceKm } from "./geo.js?v=9";
+import * as store from "./store.js?v=9";
 
 const SCORINGS = [
   { key: "hotcold", label: "Hot & cold", tries: 3, max: 3,

@@ -16,11 +16,11 @@
 //   everything else: anywhere in the world, from famous city streets early on
 //   to remote roads later, with scoring getting stricter as you climb.
 
-import { createMap } from "./map.js?v=8";
-import { latLonToWorld, worldToLatLon, haversineKm, countryAt } from "./geo.js?v=8";
-import { byCode, flagUrl, DATA_BASE } from "./data.js?v=8";
-import { PLACES } from "./places.js?v=8";
-import * as store from "./store.js?v=8";
+import { createMap } from "./map.js?v=9";
+import { latLonToWorld, worldToLatLon, haversineKm, countryAt } from "./geo.js?v=9";
+import { byCode, flagUrl, DATA_BASE } from "./data.js?v=9";
+import { PLACES } from "./places.js?v=9";
+import * as store from "./store.js?v=9";
 
 const LOOK_SECONDS = 5 * 60;
 const MAX_POINTS = 5000;
@@ -96,15 +96,15 @@ function pickPlace(info, avoidId = null) {
 // key needs a billing account). Without one we fall back to the classic keyless
 // Street View embed, which Google doesn't document and could change.
 
-function panoUrl(place, heading) {
+function panoUrl([lat, lng], heading) {
   const key = (store.get("gqKey", "") || "").trim();
   if (key) {
     return (
       "https://www.google.com/maps/embed/v1/streetview?key=" + encodeURIComponent(key) +
-      `&location=${place.lat},${place.lng}&heading=${heading}&pitch=0&fov=90`
+      `&location=${lat},${lng}&heading=${heading}&pitch=0&fov=90`
     );
   }
-  return `https://maps.google.com/maps?q=&layer=c&cbll=${place.lat},${place.lng}&cbp=11,${heading},0,0,0&output=svembed`;
+  return `https://maps.google.com/maps?q=&layer=c&cbll=${lat},${lng}&cbp=11,${heading},0,0,0&output=svembed`;
 }
 
 // ---- lakes and rivers -------------------------------------------------------
@@ -134,6 +134,23 @@ function loadWater(name) {
 // How much water detail suits a view `w` units wide, of a world `full` wide:
 // 0 the whole world · 1 a continent · 2 a large country · 3 the UK or closer.
 const zoomTier = (w, full) => (w < full / 15 ? 3 : w < full / 6 ? 2 : w < full / 2.5 ? 1 : 0);
+
+// ---- starting spots ---------------------------------------------------------
+// data/spots.json (tools/build-spots.mjs) gives each place about a dozen
+// starting points along real roads near it, so a place opens somewhere new
+// each visit, and on a street rather than inside a building. A place without
+// spots (or if the file fails to load) starts at its own coordinates.
+
+let spotsPromise = null;
+const loadSpots = () =>
+  (spotsPromise ??= fetch(DATA_BASE + "spots.json")
+    .then((r) => (r.ok ? r.json() : {}))
+    .catch(() => ({})));
+
+function pickSpot(place, spots) {
+  const list = spots[place.id];
+  return list?.length ? list[Math.floor(Math.random() * list.length)] : [place.lat, place.lng];
+}
 
 // ---- small helpers ----------------------------------------------------------
 
@@ -280,25 +297,27 @@ export function initQuest(container, data) {
 
   // ======================= a round ===========================================
 
-  function startRound(mode) {
+  async function startRound(mode) {
     const level = store.get("gqLevel", 1);
     const info = levelInfo(level);
+    const spots = await loadSpots();
 
-    // A round survives a page refresh (same place, same clock), so refreshing
-    // isn't a way to dodge a hard spot or win back time.
+    // A round survives a page refresh (same place, same spot, same clock), so
+    // refreshing isn't a way to dodge a hard spot or win back time.
     let round = store.get("gqRound", null);
     const place0 = round && PLACES.find((p) => p.id === round.id);
     if (!round || round.level !== level || !place0) {
       const place = pickPlace(info);
-      round = { level, id: place.id, heading: Math.floor(Math.random() * 360) };
+      round = { level, id: place.id, at: pickSpot(place, spots), heading: Math.floor(Math.random() * 360) };
     }
+    if (!round.at) round.at = [place0.lat, place0.lng]; // a round saved before spots existed
     if (mode === "timed" && !round.deadline) round.deadline = Date.now() + LOOK_SECONDS * 1000;
     round.mode = mode;
     store.set("gqRound", round);
-    playRound(round, info);
+    playRound(round, info, spots);
   }
 
-  function playRound(round, info) {
+  function playRound(round, info, spotsNow) {
     stopPlay();
     let place = PLACES.find((p) => p.id === round.id);
     const timed = round.mode === "timed";
@@ -316,7 +335,7 @@ export function initQuest(container, data) {
         ${timed ? `<div class="gq-clock" aria-live="off">5:00</div>` : `<div class="gq-clock gq-clock-free">No clock</div>`}
         <div class="gq-hud-btns">
           <button type="button" class="gq-mini gq-home-btn" title="Back to the GeoQuest menu">⌂ Menu</button>
-          <button type="button" class="gq-mini gq-swap" title="If the street is blank or black, try another spot">↻ Blank? New spot</button>
+          <button type="button" class="gq-mini gq-swap" title="If you've landed indoors, or the street is blank or black, try another spot">↻ Indoors or blank? New spot</button>
         </div>
       </div>
       <div class="gq-guess">
@@ -355,7 +374,7 @@ export function initQuest(container, data) {
     function loadPano() {
       $(".gq-pano-loading").hidden = false;
       iframe.onload = () => ($(".gq-pano-loading").hidden = true);
-      iframe.src = panoUrl(place, round.heading);
+      iframe.src = panoUrl(round.at, round.heading);
     }
     loadPano();
 
@@ -571,9 +590,11 @@ export function initQuest(container, data) {
 
     $(".gq-home-btn").onclick = () => showHome();
     $(".gq-swap").onclick = () => {
-      // No penalty: the place had no picture. Fresh spot, fresh clock.
+      // No penalty: the spot was indoors or had no picture. A fresh place
+      // (a nearby spot could well have the same problem), fresh clock.
       place = pickPlace(info, place.id);
       round.id = place.id;
+      round.at = pickSpot(place, spotsNow);
       round.heading = Math.floor(Math.random() * 360);
       if (timed) round.deadline = Date.now() + LOOK_SECONDS * 1000;
       store.set("gqRound", round);
@@ -638,8 +659,10 @@ export function initQuest(container, data) {
       revealed = true;
       clearInterval(tick);
       guessBox.classList.add("revealed");
-      const actual = latLonToWorld(data, [place.lng, place.lat]);
-      const km = haversineKm(worldToLatLon(data, guess), [place.lng, place.lat]);
+      // scored from where you actually stood, not the place's nominal point
+      const [lat, lng] = round.at;
+      const actual = latLonToWorld(data, [lng, lat]);
+      const km = haversineKm(worldToLatLon(data, guess), [lng, lat]);
       const gc = guessedCountry(guess);
       const rightCountry = gc === place.cca3 || km < 25;
       const distPts = distancePoints(km, info.falloff);
@@ -690,7 +713,7 @@ export function initQuest(container, data) {
             <button type="button" class="gq-btn gq-next">Level ${level + 1} · ${esc(next.band)} →</button>
             <button type="button" class="gq-btn gq-btn-quiet gq-menu">Menu</button>
           </div>
-          <p class="gq-res-link"><a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${place.lat},${place.lng}" target="_blank" rel="noopener">Explore this place in Google Maps ↗</a></p>
+          <p class="gq-res-link"><a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}" target="_blank" rel="noopener">Explore this place in Google Maps ↗</a></p>
         </div>`;
       // Frame both pins in the space above the results card.
       const minX = Math.min(guess[0], actual[0]), maxX = Math.max(guess[0], actual[0]);
