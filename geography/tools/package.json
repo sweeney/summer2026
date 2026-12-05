@@ -7,9 +7,12 @@
     "build": "node build-data.mjs",
     "build:refresh": "node build-data.mjs --refresh",
     "bump": "node bump-version.mjs",
-    "water": "node build-water.mjs"
+    "water": "node build-water.mjs",
+    "spots": "node build-spots.mjs"
   },
   "dependencies": {
-    "d3-geo": "^3.1.1"
+    "@mapbox/vector-tile": "^3.0.0",
+    "d3-geo": "^3.1.1",
+    "pbf": "^5.2.1"
   }
 }
