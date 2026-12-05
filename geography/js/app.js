@@ -1,12 +1,12 @@
 // Entry point: loads data, renders the mode switcher, mounts the active mode.
 
-import { loadData } from "./data.js?v=7";
-import { initLearn } from "./learn.js?v=7";
-import { initCompete } from "./compete.js?v=7";
-import { initLocate } from "./locate.js?v=7";
-import { initMapView } from "./mapview.js?v=7";
-import { initQuest } from "./quest.js?v=7";
-import * as store from "./store.js?v=7";
+import { loadData } from "./data.js?v=8";
+import { initLearn } from "./learn.js?v=8";
+import { initCompete } from "./compete.js?v=8";
+import { initLocate } from "./locate.js?v=8";
+import { initMapView } from "./mapview.js?v=8";
+import { initQuest } from "./quest.js?v=8";
+import * as store from "./store.js?v=8";
 
 const MODES = [
   { id: "learn", label: "Learn", init: initLearn },

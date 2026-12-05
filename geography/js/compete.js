@@ -2,10 +2,10 @@
 // Easy = 3-way multiple choice; Hard = fuzzy text entry. Question types are mixed
 // by default, or locked to one via the setup toggle.
 
-import { pool, TIERS, flagUrl } from "./data.js?v=7";
-import { createMap } from "./map.js?v=7";
-import { fuzzyMatch } from "./fuzzy.js?v=7";
-import * as store from "./store.js?v=7";
+import { pool, TIERS, flagUrl } from "./data.js?v=8";
+import { createMap } from "./map.js?v=8";
+import { fuzzyMatch } from "./fuzzy.js?v=8";
+import * as store from "./store.js?v=8";
 
 // prompt: what we show. target: what they guess (always text-answerable).
 const TYPES = [
